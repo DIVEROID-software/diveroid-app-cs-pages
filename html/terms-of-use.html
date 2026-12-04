@@ -84,6 +84,7 @@
       }
 
       function setTab(tab) {
+        if (tab !== "purchase" && tab !== "warranty") return;
         currentTab = tab;
         document.querySelectorAll(".tab-btn").forEach(function (btn) {
           btn.classList.remove("active");
