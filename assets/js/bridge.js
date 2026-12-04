@@ -52,6 +52,18 @@ function initLang() {
  * Each page calls this after defining its own setLang (and optionally setTab).
  */
 function onBridgeMessage(type, handler) {
-  if (type === "setLang") window.__setLang = handler;
+  if (type === "setLang") {
+    window.__setLang = function (lang) {
+      updateCloseLabel(lang);
+      handler(lang);
+    };
+  }
   if (type === "setTab") window.__setTab = handler;
 }
+
+function updateCloseLabel(lang) {
+  var closeButton = document.querySelector(".btn-close");
+  if (closeButton) closeButton.setAttribute("aria-label", lang === "ko" ? "닫기" : "Close");
+}
+
+updateCloseLabel(initLang());
