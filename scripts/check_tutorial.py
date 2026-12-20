@@ -3,7 +3,7 @@
 
 Confirms both locales have 11 steps, the old placeholder notes are gone,
 every tutorial image loads, and Korean step 6 shows the lossless lens-menu
-crop. Exits 1 when a check fails.
+crop. Requires Pillow and NumPy. Pass --source for original pixel comparison. Exits 1 when a check fails.
 """
 
 from __future__ import annotations
@@ -17,10 +17,6 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-SOURCE_PNG = Path(
-    "/Users/diveroid/orca/workspaces/DIVEROID3.0/frigatebird/"
-    "qa-reports/hub-20261220/evidence/camera/10-lens-labels.png"
-)
 # Inclusive source bounds of the four lens buttons, then converted to a slice.
 CROP_X0, CROP_Y0 = 690, 156
 CROP_X1, CROP_Y1 = 2106, 522
@@ -96,7 +92,7 @@ def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
-def check(root: Path, source_png: Path) -> list[str]:
+def check(root: Path, source_png: Path | None) -> list[str]:
     errors: list[str] = []
     html_path = root / "html" / "tutorial.html"
     if not html_path.is_file():
@@ -145,7 +141,7 @@ def check(root: Path, source_png: Path) -> list[str]:
     asset = (html_dir / KO_LENS).resolve()
     if asset.is_file():
         digest = hashlib.sha256(asset.read_bytes()).hexdigest()
-        if ASSET_SHA256 != "to-be-filled" and digest != ASSET_SHA256:
+        if digest != ASSET_SHA256:
             fail(errors, f"ko-lens-menu.png sha256 is {digest}")
         with Image.open(asset) as image:
             if image.format != "PNG" or image.mode != "RGBA":
@@ -162,9 +158,9 @@ def check(root: Path, source_png: Path) -> list[str]:
         for corner in ((0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)):
             if int(asset_px[corner[1], corner[0], 3]) != 0:
                 fail(errors, f"corner {corner} is not transparent")
-        if not source_png.is_file():
+        if source_png is not None and not source_png.is_file():
             fail(errors, f"source capture missing: {source_png}")
-        else:
+        elif source_png is not None:
             with Image.open(source_png) as source:
                 source_px = np.asarray(source.convert("RGB"))
             crop = source_px[CROP_Y0:CROP_Y1, CROP_X0:CROP_X1]
@@ -182,7 +178,7 @@ def main() -> int:
     script_root = Path(__file__).resolve().parents[1]
     argp = argparse.ArgumentParser()
     argp.add_argument("--root", type=Path, default=script_root)
-    argp.add_argument("--source", type=Path, default=SOURCE_PNG)
+    argp.add_argument("--source", type=Path, help="Optional original screenshot for pixel comparison")
     args = argp.parse_args()
     errors = check(args.root.resolve(), args.source)
     if errors:
@@ -191,7 +187,8 @@ def main() -> int:
         return 1
     print(
         "PASS 11 steps in en and ko, no placeholder notes, "
-        "images load, Korean lens menu matches the capture"
+        "images load, Korean lens menu matches the verified asset"
+        + (" and original capture" if args.source else "")
     )
     return 0
 
