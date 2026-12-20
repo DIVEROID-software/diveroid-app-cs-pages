@@ -2,8 +2,9 @@
 """Local regression check for the hosted tutorial page.
 
 Confirms both locales have 11 steps, the old placeholder notes are gone,
-every tutorial image loads, and Korean step 6 shows the lossless lens-menu
-crop. Requires Pillow and NumPy. Pass --source for original pixel comparison. Exits 1 when a check fails.
+every tutorial image loads, and Korean step 6 shows the lossless rectangular
+lens-menu crop. Requires Pillow and NumPy. Pass --source to compare every
+pixel with the original capture. Exits 1 when a check fails.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from PIL import Image
 CROP_X0, CROP_Y0 = 690, 156
 CROP_X1, CROP_Y1 = 2106, 522
 KO_LENS = "../assets/tutorial/ko-lens-menu.png"
-ASSET_SHA256 = "81e66da26d5a2c0e37f595e5e597aa5009764ddc66830e1c100d38b512f98f55"
+ASSET_SHA256 = "968975643b17e6c71a87725260e2d802e89d3f003df4b2ba90a40276a7e5032b"
 PLACEHOLDER_NOTES = (
     "pending-note",
     "step-image",
@@ -144,30 +145,25 @@ def check(root: Path, source_png: Path | None) -> list[str]:
         if digest != ASSET_SHA256:
             fail(errors, f"ko-lens-menu.png sha256 is {digest}")
         with Image.open(asset) as image:
-            if image.format != "PNG" or image.mode != "RGBA":
-                fail(errors, f"Korean lens menu is {image.format} {image.mode}, expected PNG RGBA")
+            if image.format != "PNG" or image.mode != "RGB":
+                fail(errors, f"Korean lens menu is {image.format} {image.mode}, expected PNG RGB")
             if image.size != (CROP_X1 - CROP_X0, CROP_Y1 - CROP_Y0):
                 fail(errors, f"Korean lens menu size is {image.size}")
-            asset_px = np.asarray(image)
+            asset_px = np.asarray(image.convert("RGB"))
+        if asset_px.ndim != 3 or asset_px.shape[2] != 3:
+            fail(errors, "Korean lens menu is not a rectangular RGB crop")
         for name, (x, y, rgb) in LABEL_PIXELS.items():
             pixel = tuple(int(v) for v in asset_px[y, x])
-            if pixel != (*rgb, 255):
+            if pixel != rgb:
                 fail(errors, f"Korean label {name} pixel at {(x, y)} is {pixel}")
-        width = asset_px.shape[1]
-        height = asset_px.shape[0]
-        for corner in ((0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)):
-            if int(asset_px[corner[1], corner[0], 3]) != 0:
-                fail(errors, f"corner {corner} is not transparent")
         if source_png is not None and not source_png.is_file():
             fail(errors, f"source capture missing: {source_png}")
         elif source_png is not None:
             with Image.open(source_png) as source:
                 source_px = np.asarray(source.convert("RGB"))
             crop = source_px[CROP_Y0:CROP_Y1, CROP_X0:CROP_X1]
-            opaque = asset_px[:, :, 3] == 255
-            changed = int(np.any(asset_px[:, :, :3][opaque] != crop[opaque], axis=1).sum()) if opaque.any() else 0
-            if changed:
-                fail(errors, f"Korean lens menu changed {changed} original pixels")
+            if crop.shape != asset_px.shape or not np.array_equal(asset_px, crop):
+                fail(errors, "Korean lens menu is not the unchanged rectangular crop")
     elif ko_step6 and ko_step6["imgs"] == [KO_LENS]:
         fail(errors, f"Korean lens menu file missing: {asset}")
 
