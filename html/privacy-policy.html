@@ -8,6 +8,12 @@
     />
     <title>Privacy Policy — DIVEROID</title>
     <link rel="stylesheet" href="../assets/css/base.css" />
+    <style>
+      .section > h2:lang(ko) {
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+    </style>
   </head>
   <body>
     <!-- App Bar -->
@@ -24,6 +30,7 @@
       function render(lang) {
         var data = window.PAGE_CONTENT[lang];
         if (!data) return;
+        document.documentElement.lang = lang;
 
         var html = "";
         data.sections.forEach(function (sec, i) {
